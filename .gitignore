@@ -1,0 +1,10 @@
+node_modules/
+dist/
+mac-build/node_modules/
+mac-build/*.zip
+mac-build/chk.js
+*.log
+out.log
+err.log
+.DS_Store
+.github/

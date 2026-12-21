@@ -1,0 +1,1 @@
+{"name":"mac-build","private":true,"version":"1.0.0","dependencies":{"yauzl":"^3.4.0","yazl":"^3.3.1"}}

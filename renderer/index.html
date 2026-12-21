@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>Flip Study Timer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-dark tone-classic auto-hide">
+  <div id="widget" class="widget-shell">
+    <!-- 8-direction invisible resize handles (works cleanly with thickFrame: false) -->
+    <div class="resize-handle rh-n" data-resize="n"></div>
+    <div class="resize-handle rh-s" data-resize="s"></div>
+    <div class="resize-handle rh-e" data-resize="e"></div>
+    <div class="resize-handle rh-w" data-resize="w"></div>
+    <div class="resize-handle rh-ne" data-resize="ne"></div>
+    <div class="resize-handle rh-nw" data-resize="nw"></div>
+    <div class="resize-handle rh-se" data-resize="se"></div>
+    <div class="resize-handle rh-sw" data-resize="sw"></div>
+
+    <!-- Clean Minimalist Top Header: Mode Tabs + Subtle Actions -->
+    <header class="top-header" id="topHeader">
+      <div class="header-left ui-hover-only">
+        <button id="btnPin" class="ghost-btn active" title="Luôn nổi trên cùng (T)">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="mode-tabs" id="topModeTabs" aria-label="Chế độ đồng hồ">
+        <button class="mode-tab" data-mode="pomodoro">Pomodoro<span class="run-dot"></span></button>
+        <button class="mode-tab" data-mode="clock">Clock</button>
+        <button class="mode-tab active" data-mode="countdown">Timer<span class="run-dot"></span></button>
+        <button class="mode-tab" data-mode="stopwatch">Stopwatch<span class="run-dot"></span></button>
+      </nav>
+
+      <div class="header-right ui-hover-only">
+        <button id="btnSettings" class="ghost-btn" title="Cài đặt (⚙)">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+        <button id="btnMin" class="ghost-btn" title="Thu nhỏ">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+        <button id="btnClose" class="ghost-btn danger" title="Đóng">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="6" y1="6" x2="18" y2="18"/>
+            <line x1="18" y1="6" x2="6" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Draggable Flip Clock Stage -->
+    <main id="clockStage" class="clock-stage cards-3">
+      <div class="flip-group" id="flipGroup">
+        <!-- HOURS CARD -->
+        <div class="flip-card" id="cardHours" data-unit="hours">
+          <span class="ampm-badge hidden" id="ampmBadge">AM</span>
+          <div class="half top"><span class="digit">03</span></div>
+          <div class="half bottom"><span class="digit">03</span></div>
+          <div class="flap top-flap"><span class="digit">03</span></div>
+          <div class="flap bottom-flap"><span class="digit">03</span></div>
+          <div class="split-line"></div>
+        </div>
+
+        <!-- MINUTES CARD -->
+        <div class="flip-card" id="cardMinutes" data-unit="minutes">
+          <div class="half top"><span class="digit">00</span></div>
+          <div class="half bottom"><span class="digit">00</span></div>
+          <div class="flap top-flap"><span class="digit">00</span></div>
+          <div class="flap bottom-flap"><span class="digit">00</span></div>
+          <div class="split-line"></div>
+          <span class="corner-seconds hidden" id="cornerSeconds">00</span>
+        </div>
+
+        <!-- SECONDS CARD -->
+        <div class="flip-card" id="cardSeconds" data-unit="seconds">
+          <div class="half top"><span class="digit">00</span></div>
+          <div class="half bottom"><span class="digit">00</span></div>
+          <div class="flap top-flap"><span class="digit">00</span></div>
+          <div class="flap bottom-flap"><span class="digit">00</span></div>
+          <div class="split-line"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom hover floating controls -->
+    <div class="bottom-bar ui-overlay">
+      <div class="control-pill">
+        <button id="btnStartPause" class="pill-btn primary" title="Bắt đầu / Tạm dừng (Space)">
+          <svg id="iconPlay" viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+            <polygon points="6,4 20,12 6,20"/>
+          </svg>
+          <svg id="iconPause" class="hidden" viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1"/>
+            <rect x="14" y="4" width="4" height="16" rx="1"/>
+          </svg>
+        </button>
+        <button id="btnReset" class="pill-btn" title="Đặt lại (R)">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"/>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+          </svg>
+        </button>
+        <button id="btnSkip" class="pill-btn hidden" title="Chuyển nhanh Focus / Break">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+            <polygon points="5,4 15,12 5,20"/>
+            <rect x="16" y="4" width="3" height="16" rx="1"/>
+          </svg>
+        </button>
+        <button id="btnPomo5" class="pill-btn hidden" title="Đặt nhanh 5 phút cho phiên hiện tại">5p</button>
+        <button id="btnPomo10" class="pill-btn hidden" title="Đặt nhanh 10 phút cho phiên hiện tại">10p</button>
+        <button id="btnSeconds" class="pill-btn" title="Đổi kiểu hiển thị giây (S)">SS</button>
+      </div>
+    </div>
+
+    <!-- Settings Overlay Panel -->
+    <aside id="settingsPanel" class="settings-panel hidden">
+      <div class="settings-header">
+        <span class="settings-title">Cài đặt Flip Clock</span>
+        <button id="btnCloseSettings" class="icon-btn" title="Đóng cài đặt (Esc)">✕</button>
+      </div>
+
+      <div class="settings-body">
+        <!-- Mode Switcher -->
+        <section class="setting-group">
+          <label class="group-label">Chế độ đồng hồ</label>
+          <div class="segmented" id="modeSegmented">
+            <button data-mode="pomodoro" class="seg-btn">Pomodoro</button>
+            <button data-mode="clock" class="seg-btn">Clock</button>
+            <button data-mode="countdown" class="seg-btn active">Timer</button>
+            <button data-mode="stopwatch" class="seg-btn">Stopwatch</button>
+          </div>
+        </section>
+
+        <!-- Countdown Config -->
+        <section class="setting-group" id="sectionCountdown">
+          <label class="group-label">Thời gian đếm ngược (Timer)</label>
+          <div class="preset-row">
+            <button class="chip-btn" data-preset="1500">25m</button>
+            <button class="chip-btn" data-preset="3600">1h</button>
+            <button class="chip-btn" data-preset="7200">2h</button>
+            <button class="chip-btn" data-preset="10800">3h</button>
+          </div>
+          <div class="time-inputs">
+            <div class="num-field">
+              <input id="inputHours" type="number" min="0" max="99" value="3" />
+              <span>Giờ</span>
+            </div>
+            <span class="colon">:</span>
+            <div class="num-field">
+              <input id="inputMinutes" type="number" min="0" max="59" value="0" />
+              <span>Phút</span>
+            </div>
+            <span class="colon">:</span>
+            <div class="num-field">
+              <input id="inputSeconds" type="number" min="0" max="59" value="0" />
+              <span>Giây</span>
+            </div>
+            <button id="btnApplyCountdown" class="apply-btn">Đặt</button>
+          </div>
+        </section>
+
+        <!-- Pomodoro Config -->
+        <section class="setting-group hidden" id="sectionPomodoro">
+          <label class="group-label">Pomodoro (Focus Đen → Break Trắng)</label>
+          <div class="preset-row">
+            <button class="chip-btn" data-pomo="5,1">5p / 1p</button>
+            <button class="chip-btn" data-pomo="10,2">10p / 2p</button>
+            <button class="chip-btn" data-pomo="25,5">25 / 5</button>
+            <button class="chip-btn" data-pomo="45,15">45 / 15</button>
+            <button class="chip-btn" data-pomo="50,10">50 / 10</button>
+          </div>
+          <div class="preset-row">
+            <button class="chip-btn" data-pomo-break="5">Nghỉ 5p</button>
+            <button class="chip-btn" data-pomo-break="10">Nghỉ 10p</button>
+            <button class="chip-btn" data-pomo-break="15">Nghỉ 15p</button>
+          </div>
+          <div class="time-inputs">
+            <div class="num-field">
+              <input id="inputPomoFocus" type="number" min="1" max="180" value="25" />
+              <span>Focus (p)</span>
+            </div>
+            <span class="colon">/</span>
+            <div class="num-field">
+              <input id="inputPomoBreak" type="number" min="1" max="60" value="5" />
+              <span>Break (p)</span>
+            </div>
+            <button id="btnApplyPomo" class="apply-btn">Áp dụng</button>
+          </div>
+          <div class="toggle-row">
+            <span>Tự động chạy vòng tiếp theo</span>
+            <input id="chkPomoAuto" type="checkbox" checked />
+          </div>
+        </section>
+
+        <!-- Clock Config -->
+        <section class="setting-group hidden" id="sectionClock">
+          <label class="group-label">Định dạng giờ thực</label>
+          <div class="segmented" id="clockFormatSegmented">
+            <button data-clock-fmt="12" class="seg-btn active">12 giờ (AM/PM)</button>
+            <button data-clock-fmt="24" class="seg-btn">24 giờ</button>
+          </div>
+        </section>
+
+        <!-- Seconds Display Options -->
+        <section class="setting-group">
+          <label class="group-label">Hiển thị giây</label>
+          <div class="segmented" id="secondsModeSegmented">
+            <button data-sec-mode="card" class="seg-btn active">3 thẻ</button>
+            <button data-sec-mode="corner" class="seg-btn">Góc phút</button>
+            <button data-sec-mode="off" class="seg-btn">Ẩn</button>
+          </div>
+        </section>
+
+        <!-- Window Options -->
+        <section class="setting-group">
+          <label class="group-label">Hiển thị & Cửa sổ</label>
+          <div class="toggle-row">
+            <span>Luôn nổi trên cửa sổ khác</span>
+            <input id="chkAlwaysOnTop" type="checkbox" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Tự ẩn nút thao tác khi không rê chuột</span>
+            <input id="chkAutoHide" type="checkbox" checked />
+          </div>
+          <div class="slider-row">
+            <span>Độ trong suốt (<strong id="opacityVal">100%</strong>)</span>
+            <input id="rangeOpacity" type="range" min="35" max="100" value="100" />
+          </div>
+        </section>
+
+        <!-- Digit Color Tone -->
+        <section class="setting-group">
+          <label class="group-label">Tông màu chữ số (Chế độ tối)</label>
+          <div class="segmented" id="toneSegmented">
+            <button data-tone="classic" class="seg-btn active">Classic</button>
+            <button data-tone="white" class="seg-btn">Trắng sáng</button>
+            <button data-tone="amber" class="seg-btn">Ấm mắt</button>
+          </div>
+        </section>
+
+        <!-- Daily Stats & Window Utility -->
+        <section class="setting-group">
+          <div class="utility-row">
+            <div class="today-summary">
+              Đã học hôm nay: <strong id="settingsDailyVal">0m 00s</strong>
+              <button id="btnResetDaily" class="link-btn">Reset</button>
+            </div>
+            <button id="btnSnapTopRight" class="chip-btn">↗ Góc trên phải</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

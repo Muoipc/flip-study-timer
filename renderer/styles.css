@@ -1,0 +1,824 @@
+:root {
+  --bg-shell: #000000;
+  --border-shell: rgba(255, 255, 255, 0.08);
+  --card-top: #111111;
+  --card-top-end: #0d0d0d;
+  --card-bottom: #0f0f0f;
+  --card-bottom-end: #0a0a0a;
+  --card-border: rgba(255, 255, 255, 0.045);
+  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+  --split-color: #000000;
+  --digit-color: #c9c9c9;
+  --tab-muted: rgba(255, 255, 255, 0.36);
+  --tab-hover: rgba(255, 255, 255, 0.72);
+  --tab-active: #ffffff;
+  --ui-bg: rgba(22, 22, 22, 0.9);
+  --ui-border: rgba(255, 255, 255, 0.14);
+  --ui-text: #e8e8e8;
+  --ui-muted: #9a9a9a;
+  --accent: #ffffff;
+  --accent-text: #000000;
+  --panel-bg: rgba(12, 12, 12, 0.97);
+  --digit-y-offset: 0.135em;
+}
+
+/* Digit tone variants in Dark Mode */
+body.theme-dark.tone-classic {
+  --digit-color: #c9c9c9;
+}
+
+body.theme-dark.tone-white {
+  --digit-color: #f2f2f2;
+}
+
+body.theme-dark.tone-amber {
+  --digit-color: #e6c896;
+}
+
+/* Light Theme (Pomodoro Break!) */
+body.theme-light {
+  --bg-shell: #f0f0f0;
+  --border-shell: rgba(0, 0, 0, 0.08);
+  --card-top: #ffffff;
+  --card-top-end: #fafafa;
+  --card-bottom: #fcfcfc;
+  --card-bottom-end: #f4f4f4;
+  --card-border: rgba(0, 0, 0, 0.05);
+  --card-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+  --split-color: #e6e6e6;
+  --digit-color: #181818;
+  --tab-muted: rgba(0, 0, 0, 0.36);
+  --tab-hover: rgba(0, 0, 0, 0.72);
+  --tab-active: #111111;
+  --ui-bg: rgba(255, 255, 255, 0.92);
+  --ui-border: rgba(0, 0, 0, 0.12);
+  --ui-text: #1a1a1a;
+  --ui-muted: #666666;
+  --accent: #1a1a1a;
+  --accent-text: #ffffff;
+  --panel-bg: rgba(248, 248, 248, 0.97);
+}
+
+button {
+  outline: none;
+}
+
+/* macOS tuning: DIN Condensed replaces Bahnschrift (tweak these 3 values if digits look off-center) */
+body.platform-mac {
+  --digit-y-offset: 0.06em;
+  --mac-digit-scale: 0.9;
+}
+
+body.platform-mac .flip-card {
+  font-variation-settings: normal;
+  font-weight: 700;
+  font-size: calc(var(--card-h) * var(--mac-digit-scale));
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  outline: none;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  color: var(--ui-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Outer widget shell */
+.widget-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-shell);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: background-color 0.55s ease, border-color 0.55s ease;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* 8-direction invisible edge & corner resize handles */
+.resize-handle {
+  position: absolute;
+  z-index: 35;
+}
+
+.rh-n  { top: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.rh-s  { bottom: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.rh-e  { right: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.rh-w  { left: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.rh-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.rh-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.rh-sw { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.rh-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+
+/* Minimalist Top Overlay Bar (auto-hides cleanly when not hovering) */
+.top-header {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: grab;
+  z-index: 25;
+  transition: opacity 0.18s ease;
+}
+
+.top-header.dragging {
+  cursor: grabbing;
+}
+
+body.auto-hide .top-header {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.auto-hide.controls-visible .top-header,
+body.auto-hide.panel-open .top-header {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.header-left,
+.header-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mode-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 1.8vw, 14px);
+  padding: 2px 9px 3px;
+  border-radius: 999px;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  backdrop-filter: blur(10px);
+}
+
+.mode-tab {
+  position: relative;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 3px 2px 5px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  font-size: clamp(9.5px, 1.8vw, 11.5px);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--tab-muted);
+  cursor: pointer;
+  transition: color 0.18s ease;
+  white-space: nowrap;
+}
+
+.mode-tab:hover {
+  color: var(--tab-hover);
+}
+
+.mode-tab.active {
+  color: var(--tab-active);
+  font-weight: 600;
+}
+
+/* Tiny crisp dash indicator under active mode */
+.mode-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tab-active);
+  transition: background-color 0.55s ease;
+}
+
+/* Tiny active dot on running timer tab */
+.run-dot {
+  display: none;
+  position: absolute;
+  top: 1px;
+  right: -5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.mode-tab.running-tab .run-dot {
+  display: inline-block;
+}
+
+/* Ghost icon buttons in top corners */
+.ghost-btn {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--ui-border);
+  outline: none;
+  border-radius: 7px;
+  background: var(--ui-bg);
+  color: var(--tab-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.ghost-btn:hover {
+  color: var(--accent-text);
+  background: var(--accent);
+}
+
+.ghost-btn.active {
+  border-color: var(--accent);
+  color: var(--tab-active);
+}
+
+.ghost-btn.danger:hover {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+.ui-hover-only {
+  transition: opacity 0.18s ease;
+}
+
+/* Main clock area: draggable via JS pointer events (zero hover flicker) */
+.clock-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  cursor: grab;
+}
+
+.clock-stage.dragging {
+  cursor: grabbing;
+}
+
+.flip-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Exact symmetrical card proportions */
+.clock-stage.cards-3 {
+  --card-gap: clamp(6px, 2.4cqw, 16px);
+  --card-ratio: 1.02;
+  --card-h: min(100cqh, calc((100cqw - 2 * var(--card-gap)) / 3 / var(--card-ratio)));
+  --card-w: calc(var(--card-h) * var(--card-ratio));
+}
+
+.clock-stage.cards-2 {
+  --card-gap: clamp(8px, 3.2cqw, 20px);
+  --card-ratio: 1.04;
+  --card-h: min(100cqh, calc((100cqw - var(--card-gap)) / 2 / var(--card-ratio)));
+  --card-w: calc(var(--card-h) * var(--card-ratio));
+}
+
+.clock-stage .flip-group {
+  gap: var(--card-gap);
+}
+
+/* Fliqlo-style Flip Card */
+.flip-card {
+  position: relative;
+  width: var(--card-w);
+  height: var(--card-h);
+  flex: 0 0 auto;
+  border-radius: calc(var(--card-h) * 0.13);
+  box-shadow: var(--card-shadow);
+  perspective: 900px;
+  font-family: 'Bahnschrift', 'DIN Condensed', 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+  font-variation-settings: 'wght' 680, 'wdth' 75;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: calc(var(--card-h) * 0.92);
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--digit-color);
+  transition: color 0.55s ease, box-shadow 0.55s ease;
+}
+
+.flip-card.finished {
+  animation: pulseDone 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseDone {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* AM / PM badge (Clock 12h mode only, like Fliqlo reference) */
+.ampm-badge {
+  position: absolute;
+  top: calc(var(--card-h) * 0.075);
+  left: calc(var(--card-w) * 0.08);
+  z-index: 10;
+  font-family: 'Bahnschrift', 'DIN Condensed', 'Avenir Next Condensed', 'Segoe UI', sans-serif;
+  font-variation-settings: 'wght' 650, 'wdth' 85;
+  font-weight: 700;
+  font-size: clamp(7.5px, calc(var(--card-h) * 0.095), 18px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--digit-color);
+  opacity: 0.82;
+  pointer-events: none;
+  text-transform: uppercase;
+  transition: color 0.55s ease;
+}
+
+/* Mini seconds in bottom-right corner of minutes card */
+.corner-seconds {
+  position: absolute;
+  bottom: calc(var(--card-h) * 0.055);
+  right: calc(var(--card-w) * 0.065);
+  z-index: 10;
+  font-family: 'Bahnschrift', 'DIN Condensed', 'Avenir Next Condensed', 'Segoe UI', sans-serif;
+  font-variation-settings: 'wght' 550, 'wdth' 90;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(7.5px, calc(var(--card-h) * 0.068), 15px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--digit-color);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: color 0.55s ease;
+}
+
+/* Static top & bottom halves */
+.half, .flap {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
+  border-left: 1px solid var(--card-border);
+  border-right: 1px solid var(--card-border);
+  transition: background 0.55s ease, border-color 0.55s ease;
+}
+
+.half.top, .flap.top-flap {
+  top: 0;
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card-top-end) 100%);
+  border-top: 1px solid var(--card-border);
+  border-top-left-radius: calc(var(--card-h) * 0.13);
+  border-top-right-radius: calc(var(--card-h) * 0.13);
+}
+
+.half.bottom, .flap.bottom-flap {
+  bottom: 0;
+  background: linear-gradient(180deg, var(--card-bottom) 0%, var(--card-bottom-end) 100%);
+  border-bottom: 1px solid var(--card-border);
+  border-bottom-left-radius: calc(var(--card-h) * 0.13);
+  border-bottom-right-radius: calc(var(--card-h) * 0.13);
+}
+
+/* Optically centered full-height digit inside each half */
+.digit {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: var(--digit-y-offset);
+}
+
+.half.top .digit,
+.flap.top-flap .digit {
+  top: 0;
+}
+
+.half.bottom .digit,
+.flap.bottom-flap .digit {
+  bottom: 0;
+}
+
+/* Mechanical 3D Flip Flaps */
+.flap {
+  backface-visibility: hidden;
+  pointer-events: none;
+  z-index: 4;
+  visibility: hidden;
+}
+
+.flap.top-flap {
+  transform-origin: 50% 100%;
+  transform: rotateX(0deg);
+}
+
+.flap.bottom-flap {
+  transform-origin: 50% 0%;
+  transform: rotateX(90deg);
+}
+
+.flip-card.flipping .flap.top-flap {
+  visibility: visible;
+  animation: flipTop 0.22s ease-in forwards;
+}
+
+.flip-card.flipping .flap.bottom-flap {
+  visibility: visible;
+  animation: flipBottom 0.24s 0.21s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes flipTop {
+  0% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+  100% {
+    transform: rotateX(-90deg);
+    filter: brightness(0.55);
+  }
+}
+
+@keyframes flipBottom {
+  0% {
+    transform: rotateX(90deg);
+    filter: brightness(0.6);
+  }
+  100% {
+    transform: rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+/* Crisp Fliqlo horizontal split line */
+.split-line {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: clamp(2px, calc(var(--card-h) * 0.022), 4px);
+  transform: translateY(-50%);
+  background: var(--split-color);
+  z-index: 6;
+  pointer-events: none;
+  transition: background-color 0.55s ease;
+}
+
+/* Bottom Hover Overlay Controls */
+.ui-overlay {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.bottom-bar {
+  bottom: 8px;
+}
+
+body.auto-hide .ui-overlay {
+  opacity: 0;
+}
+
+body.auto-hide .ui-overlay .control-pill {
+  pointer-events: none;
+}
+
+body.auto-hide.controls-visible .ui-overlay,
+body.auto-hide.panel-open .ui-overlay {
+  opacity: 1;
+}
+
+body.auto-hide.controls-visible .ui-overlay .control-pill,
+body.auto-hide.panel-open .ui-overlay .control-pill {
+  pointer-events: auto;
+}
+
+.icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.icon-btn:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.control-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.pill-btn {
+  height: 26px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ui-text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.pill-btn:hover {
+  background: rgba(128, 128, 128, 0.25);
+}
+
+.pill-btn.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  min-width: 30px;
+}
+
+.pill-btn.primary:hover {
+  opacity: 0.88;
+}
+
+.pill-btn.active-sec {
+  background: rgba(128, 128, 128, 0.28);
+}
+
+/* Settings Panel Overlay */
+.settings-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: var(--panel-bg);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 17px;
+  overflow: hidden;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--ui-border);
+  cursor: grab;
+}
+
+.settings-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.settings-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.settings-body::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 999px;
+}
+
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.group-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ui-muted);
+}
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.seg-btn {
+  padding: 6px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.seg-btn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.preset-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-border);
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--ui-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.chip-btn:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.time-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.num-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.num-field input {
+  width: 100%;
+  padding: 5px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-border);
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
+.num-field input:focus {
+  border-color: var(--accent);
+}
+
+.num-field span {
+  font-size: 9.5px;
+  color: var(--ui-muted);
+}
+
+.colon {
+  font-weight: 700;
+  margin-bottom: 13px;
+  color: var(--ui-muted);
+}
+
+.apply-btn {
+  padding: 7px 12px;
+  margin-bottom: 13px;
+  border: none;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.apply-btn:hover {
+  opacity: 0.88;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #4ade80;
+  cursor: pointer;
+}
+
+.slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.slider-row input[type="range"] {
+  width: 100%;
+  accent-color: #4ade80;
+  cursor: pointer;
+}
+
+.utility-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-border);
+}
+
+.today-summary {
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  color: #f87171;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
