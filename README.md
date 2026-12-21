@@ -12,7 +12,11 @@
 ![Electron](https://img.shields.io/badge/Electron-35-47848f?logo=electron&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-2ea44f)
 
-<img src="docs/timer.png" width="560" alt="Timer mode" />
+<br />
+
+<img src="docs/demo.gif" width="720" alt="Flip Study Timer Demo" />
+
+<sub>🎬 <a href="docs/demo.mp4">Xem / tải video demo gốc (MP4)</a></sub>
 
 </div>
 
