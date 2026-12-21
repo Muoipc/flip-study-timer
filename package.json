@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Minimalist Fliqlo-style floating Flip Clock study timer for Windows and macOS",
   "author": "Phuc",
+  "license": "MIT",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
