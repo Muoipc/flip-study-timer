@@ -9,6 +9,51 @@
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   }
 
+  // ---------- Soft WebAudio Study Chime (Zero external audio files) ----------
+  let audioCtx = null;
+
+  function playChime(kind = 'complete') {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      const now = audioCtx.currentTime;
+      // Ascending warm chime for Focus/Complete, calm descending chime for Break
+      const notes = kind === 'break'
+        ? [
+            { freq: 783.99, offset: 0, dur: 0.45, gain: 0.12 },   // G5
+            { freq: 587.33, offset: 0.18, dur: 0.65, gain: 0.11 } // D5
+          ]
+        : [
+            { freq: 659.25, offset: 0, dur: 0.42, gain: 0.11 },   // E5
+            { freq: 880.0, offset: 0.16, dur: 0.7, gain: 0.13 }   // A5
+          ];
+
+      for (const note of notes) {
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(note.freq, now + note.offset);
+
+        gainNode.gain.setValueAtTime(0.0001, now + note.offset);
+        gainNode.gain.exponentialRampToValueAtTime(note.gain, now + note.offset + 0.02);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, now + note.offset + note.dur);
+
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        osc.start(now + note.offset);
+        osc.stop(now + note.offset + note.dur + 0.03);
+      }
+    } catch {
+      // Ignore WebAudio restriction errors
+    }
+  }
+
   // ---------- 3D Mechanical Flip Card ----------
   class FlipCard {
     constructor(el) {
@@ -28,7 +73,8 @@
       const prev = this.value;
       this.value = str;
 
-      if (!animate) {
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!animate || reducedMotion) {
         clearTimeout(this.animTimer);
         this.el.classList.remove('flipping');
         this.topStatic.textContent = str;
@@ -66,7 +112,9 @@
     mode: 'countdown', // 'pomodoro' | 'clock' | 'countdown' | 'stopwatch'
     secondsMode: 'card', // 'card' | 'corner' | 'off'
     autoHide: true,
-    tone: 'classic', // 'classic' | 'white' | 'amber'
+    tone: 'classic', // 'classic' | 'white' | 'amber' | 'sepia'
+    soundAlert: true,
+    notifyAlert: true,
     countdownDurationSec: 3 * 3600,
     pomoFocusMin: 25,
     pomoBreakMin: 5,
@@ -139,7 +187,14 @@
     lastDailySaveAt: 0,
     alwaysOnTop: true,
     opacity: 1,
+    showTrayTimer: true,
+    hideDockIcon: false,
+    closeToTray: true,
+    globalShortcutEnabled: true,
+    launchAtLogin: false,
+    isPackaged: false,
     panelOpen: false,
+    lastTraySignature: '',
   };
 
   // ---------- DOM References ----------
@@ -197,13 +252,23 @@
   const toneSegmented = document.getElementById('toneSegmented');
   const secondsModeSegmented = document.getElementById('secondsModeSegmented');
 
+  const chkSoundAlert = document.getElementById('chkSoundAlert');
+  const btnTestSound = document.getElementById('btnTestSound');
+  const chkNotifyAlert = document.getElementById('chkNotifyAlert');
   const chkAlwaysOnTop = document.getElementById('chkAlwaysOnTop');
   const chkAutoHide = document.getElementById('chkAutoHide');
   const rangeOpacity = document.getElementById('rangeOpacity');
   const opacityVal = document.getElementById('opacityVal');
 
+  const chkShowTrayTimer = document.getElementById('chkShowTrayTimer');
+  const chkHideDockIcon = document.getElementById('chkHideDockIcon');
+  const chkCloseToTray = document.getElementById('chkCloseToTray');
+  const chkGlobalShortcut = document.getElementById('chkGlobalShortcut');
+  const chkLaunchAtLogin = document.getElementById('chkLaunchAtLogin');
+
   const btnResetDaily = document.getElementById('btnResetDaily');
   const btnSnapTopRight = document.getElementById('btnSnapTopRight');
+  const btnQuitApp = document.getElementById('btnQuitApp');
 
   // ---------- Helpers ----------
   function isActivelyStudying() {
@@ -211,6 +276,15 @@
     if (settings.mode === 'countdown' || settings.mode === 'stopwatch') return true;
     if (settings.mode === 'pomodoro' && state.pomoPhase === 'focus') return true;
     return false;
+  }
+
+  function triggerCompletionAlert(title, message, chimeKind = 'complete') {
+    if (settings.soundAlert) {
+      playChime(chimeKind);
+    }
+    if (settings.notifyAlert) {
+      window.widgetAPI?.notify(title, message);
+    }
   }
 
   function updatePreventSleep() {
@@ -226,12 +300,24 @@
     settingsDailyVal.textContent = h > 0 ? `${h}h ${pad2(m)}m` : `${m}m ${pad2(s)}s`;
   }
 
+  function applyHostState(winState) {
+    if (!winState || typeof winState !== 'object') return;
+    if (typeof winState.alwaysOnTop === 'boolean') state.alwaysOnTop = winState.alwaysOnTop;
+    if (typeof winState.opacity === 'number') state.opacity = winState.opacity;
+    if (typeof winState.showTrayTimer === 'boolean') state.showTrayTimer = winState.showTrayTimer;
+    if (typeof winState.hideDockIcon === 'boolean') state.hideDockIcon = winState.hideDockIcon;
+    if (typeof winState.closeToTray === 'boolean') state.closeToTray = winState.closeToTray;
+    if (typeof winState.globalShortcutEnabled === 'boolean') state.globalShortcutEnabled = winState.globalShortcutEnabled;
+    if (typeof winState.launchAtLogin === 'boolean') state.launchAtLogin = winState.launchAtLogin;
+    if (typeof winState.isPackaged === 'boolean') state.isPackaged = winState.isPackaged;
+  }
+
   function applyThemeAndAppearance() {
     const isLight = settings.mode === 'pomodoro' && state.pomoPhase === 'break';
     body.classList.toggle('theme-light', isLight);
     body.classList.toggle('theme-dark', !isLight);
 
-    body.classList.remove('tone-classic', 'tone-white', 'tone-amber');
+    body.classList.remove('tone-classic', 'tone-white', 'tone-amber', 'tone-sepia');
     body.classList.add(`tone-${settings.tone}`);
 
     body.classList.toggle('auto-hide', settings.autoHide);
@@ -261,14 +347,12 @@
     iconPlay.classList.toggle('hidden', state.running);
     iconPause.classList.toggle('hidden', !state.running);
 
-    // Sync minimalist top mode tabs
     topModeTabs.querySelectorAll('.mode-tab').forEach((tab) => {
       const m = tab.dataset.mode;
       tab.classList.toggle('active', m === settings.mode);
       tab.classList.toggle('running-tab', state.running && m === settings.mode && m !== 'clock');
     });
 
-    // Sync settings panel sections
     sectionCountdown.classList.toggle('hidden', settings.mode !== 'countdown');
     sectionPomodoro.classList.toggle('hidden', settings.mode !== 'pomodoro');
     sectionClock.classList.toggle('hidden', settings.mode !== 'clock');
@@ -286,10 +370,22 @@
       btn.classList.toggle('active', btn.dataset.secMode === settings.secondsMode);
     });
 
-    chkAutoHide.checked = settings.autoHide;
-    chkPomoAuto.checked = settings.pomoAutoNext;
-    chkAlwaysOnTop.checked = state.alwaysOnTop;
+    chkSoundAlert.checked = Boolean(settings.soundAlert);
+    chkNotifyAlert.checked = Boolean(settings.notifyAlert);
+    chkAutoHide.checked = Boolean(settings.autoHide);
+    chkPomoAuto.checked = Boolean(settings.pomoAutoNext);
+    chkAlwaysOnTop.checked = Boolean(state.alwaysOnTop);
     btnPin.classList.toggle('active', state.alwaysOnTop);
+
+    if (chkShowTrayTimer) chkShowTrayTimer.checked = Boolean(state.showTrayTimer);
+    if (chkHideDockIcon) chkHideDockIcon.checked = Boolean(state.hideDockIcon);
+    if (chkCloseToTray) chkCloseToTray.checked = Boolean(state.closeToTray);
+    if (chkGlobalShortcut) chkGlobalShortcut.checked = Boolean(state.globalShortcutEnabled);
+    if (chkLaunchAtLogin) {
+      chkLaunchAtLogin.checked = Boolean(state.launchAtLogin);
+      chkLaunchAtLogin.disabled = !state.isPackaged;
+      chkLaunchAtLogin.title = state.isPackaged ? '' : 'Chỉ khả dụng khi chạy bản .app đã cài đặt';
+    }
 
     const pct = Math.round(state.opacity * 100);
     rangeOpacity.value = String(pct);
@@ -304,6 +400,31 @@
     inputPomoBreak.value = String(settings.pomoBreakMin);
   }
 
+  function pushTrayStatus(hNum, mStr, sStr) {
+    if (!window.widgetAPI?.updateTrayStatus) return;
+
+    let titleText = '';
+    if (settings.mode !== 'clock') {
+      const core = hNum > 0 ? `${pad2(hNum)}:${mStr}:${sStr}` : `${mStr}:${sStr}`;
+      if (settings.mode === 'pomodoro') {
+        const tag = state.pomoPhase === 'break' ? 'Nghỉ' : 'Focus';
+        titleText = `${tag} ${core}`;
+      } else {
+        titleText = core;
+      }
+    }
+
+    const sig = `${settings.mode}|${state.running ? 1 : 0}|${titleText}`;
+    if (sig === state.lastTraySignature) return;
+    state.lastTraySignature = sig;
+
+    window.widgetAPI.updateTrayStatus({
+      mode: settings.mode,
+      running: state.running,
+      titleText,
+    });
+  }
+
   function setCardsFinished(flag) {
     state.finished = flag;
     cardHours.setFinished(flag);
@@ -312,6 +433,7 @@
   }
 
   function renderDisplay(animate = true) {
+    let hNum = 0;
     let hStr = '00';
     let mStr = '00';
     let sStr = '00';
@@ -325,25 +447,30 @@
       if (settings.clockFormat === '12') {
         ampm = h >= 12 ? 'PM' : 'AM';
         h = h % 12 || 12;
+        hNum = h;
         hStr = String(h);
       } else {
+        hNum = h;
         hStr = pad2(h);
       }
       mStr = pad2(m);
       sStr = pad2(s);
     } else if (settings.mode === 'countdown') {
       const sec = Math.ceil(Math.max(0, state.countdownRemainingMs) / 1000);
-      hStr = pad2(Math.floor(sec / 3600));
+      hNum = Math.floor(sec / 3600);
+      hStr = pad2(hNum);
       mStr = pad2(Math.floor((sec % 3600) / 60));
       sStr = pad2(sec % 60);
     } else if (settings.mode === 'stopwatch') {
       const sec = Math.floor(Math.max(0, state.stopwatchElapsedMs) / 1000);
-      hStr = pad2(Math.floor(sec / 3600));
+      hNum = Math.floor(sec / 3600);
+      hStr = pad2(hNum);
       mStr = pad2(Math.floor((sec % 3600) / 60));
       sStr = pad2(sec % 60);
     } else if (settings.mode === 'pomodoro') {
       const sec = Math.ceil(Math.max(0, state.pomoRemainingMs) / 1000);
-      hStr = pad2(Math.floor(sec / 3600));
+      hNum = Math.floor(sec / 3600);
+      hStr = pad2(hNum);
       mStr = pad2(Math.floor((sec % 3600) / 60));
       sStr = pad2(sec % 60);
     }
@@ -355,6 +482,8 @@
     cardMinutes.setValue(mStr, animate);
     cardSeconds.setValue(sStr, animate);
     cornerSeconds.textContent = sStr;
+
+    pushTrayStatus(hNum, mStr, sStr);
   }
 
   // ---------- Timer Actions ----------
@@ -425,15 +554,29 @@
     renderDisplay(true);
   }
 
-  function switchPomodoroPhase(autoStart) {
+  function switchPomodoroPhase(autoStart, fromNaturalEnd = false) {
     const now = Date.now();
     if (state.pomoPhase === 'focus') {
       state.pomoPhase = 'break';
       state.pomoRemainingMs = settings.pomoBreakMin * 60 * 1000;
+      if (fromNaturalEnd) {
+        triggerCompletionAlert(
+          'Hoàn thành phiên Focus',
+          `Nghỉ giải lao ${settings.pomoBreakMin} phút.`,
+          'break'
+        );
+      }
     } else {
       state.pomoPhase = 'focus';
       state.pomoCycle += 1;
       state.pomoRemainingMs = settings.pomoFocusMin * 60 * 1000;
+      if (fromNaturalEnd) {
+        triggerCompletionAlert(
+          `Bắt đầu vòng Focus #${state.pomoCycle}`,
+          `Tập trung ${settings.pomoFocusMin} phút.`,
+          'complete'
+        );
+      }
     }
 
     applyThemeAndAppearance();
@@ -453,6 +596,7 @@
   }
 
   function setMode(newMode) {
+    if (!['pomodoro', 'clock', 'countdown', 'stopwatch'].includes(newMode)) return;
     if (settings.mode === newMode) return;
     pauseTimer();
     setCardsFinished(false);
@@ -532,6 +676,7 @@
         saveDaily();
         updatePreventSleep();
         syncControlsUI();
+        triggerCompletionAlert('Hết giờ đếm ngược', 'Phiên học của bạn đã hoàn thành.', 'complete');
       }
       renderDisplay(true);
     } else if (settings.mode === 'stopwatch') {
@@ -541,7 +686,7 @@
       state.pomoRemainingMs = Math.max(0, state.pomoEndAt - now);
       if (state.pomoRemainingMs <= 0) {
         saveDaily();
-        switchPomodoroPhase(settings.pomoAutoNext);
+        switchPomodoroPhase(settings.pomoAutoNext, true);
         return;
       }
       renderDisplay(true);
@@ -553,8 +698,8 @@
     state.panelOpen = open;
     body.classList.toggle('panel-open', open);
     settingsPanel.classList.toggle('hidden', !open);
-    if (window.widgetAPI && window.widgetAPI.setPanelOpen) {
-      await window.widgetAPI.setPanelOpen(open, 380, 420);
+    if (window.widgetAPI?.setPanelOpen) {
+      await window.widgetAPI.setPanelOpen(open, 392, 470);
     }
   }
 
@@ -582,6 +727,11 @@
     window.widgetAPI?.close();
   });
 
+  btnQuitApp.addEventListener('click', () => {
+    saveDaily();
+    window.widgetAPI?.quitApp();
+  });
+
   function setQuickPomoMinutes(minutes) {
     if (settings.mode !== 'pomodoro') return;
     pauseTimer();
@@ -602,7 +752,7 @@
   btnReset.addEventListener('click', resetTimer);
   btnSkip.addEventListener('click', () => {
     if (settings.mode === 'pomodoro') {
-      switchPomodoroPhase(state.running);
+      switchPomodoroPhase(state.running, false);
     }
   });
   btnPomo5.addEventListener('click', () => setQuickPomoMinutes(5));
@@ -716,6 +866,21 @@
     setSecondsMode(btn.dataset.secMode);
   });
 
+  chkSoundAlert.addEventListener('change', () => {
+    settings.soundAlert = chkSoundAlert.checked;
+    saveSettings();
+    if (settings.soundAlert) playChime('complete');
+  });
+
+  btnTestSound.addEventListener('click', () => {
+    playChime('complete');
+  });
+
+  chkNotifyAlert.addEventListener('change', () => {
+    settings.notifyAlert = chkNotifyAlert.checked;
+    saveSettings();
+  });
+
   chkAlwaysOnTop.addEventListener('change', async () => {
     state.alwaysOnTop = chkAlwaysOnTop.checked;
     if (window.widgetAPI) {
@@ -740,6 +905,22 @@
     }
   });
 
+  async function bindMacToggle(el, prefKey) {
+    if (!el) return;
+    el.addEventListener('change', async () => {
+      if (!window.widgetAPI?.setMacPref) return;
+      const nextState = await window.widgetAPI.setMacPref(prefKey, el.checked);
+      applyHostState(nextState);
+      syncControlsUI();
+    });
+  }
+
+  bindMacToggle(chkShowTrayTimer, 'showTrayTimer');
+  bindMacToggle(chkHideDockIcon, 'hideDockIcon');
+  bindMacToggle(chkCloseToTray, 'closeToTray');
+  bindMacToggle(chkGlobalShortcut, 'globalShortcutEnabled');
+  bindMacToggle(chkLaunchAtLogin, 'launchAtLogin');
+
   btnResetDaily.addEventListener('click', () => {
     daily = { date: getLocalDateKey(), totalMs: 0 };
     saveDaily();
@@ -750,12 +931,20 @@
     window.widgetAPI?.snapTopRight();
   });
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (including macOS Cmd+, and Cmd+Q)
   window.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+      e.preventDefault();
+      setSettingsOpen(!state.panelOpen);
+      return;
+    }
+
     if (e.target.tagName === 'INPUT') {
       if (e.key === 'Escape') setSettingsOpen(false);
       return;
     }
+
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     if (e.key === 'Escape' && state.panelOpen) {
       setSettingsOpen(false);
@@ -773,6 +962,28 @@
     } else if (e.key === 't' || e.key === 'T') {
       btnPin.click();
     }
+  });
+
+  // ---------- Host Commands (from macOS Menu Bar Tray & App Menu) ----------
+  window.widgetAPI?.onHostCommand?.((payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.type === 'toggle-start') {
+      toggleStartPause();
+    } else if (payload.type === 'reset') {
+      resetTimer();
+    } else if (payload.type === 'set-mode' && payload.mode) {
+      setMode(payload.mode);
+    } else if (payload.type === 'open-settings') {
+      setSettingsOpen(true);
+    } else if (payload.type === 'close-settings') {
+      setSettingsOpen(false);
+    }
+  });
+
+  window.widgetAPI?.onStateSync?.((hostState) => {
+    applyHostState(hostState);
+    widgetEl.style.opacity = String(state.opacity);
+    syncControlsUI();
   });
 
   // ---------- Smooth Hover Controls + Custom Drag & Resize ----------
@@ -864,12 +1075,12 @@
   // ---------- Init ----------
   async function init() {
     if (window.widgetAPI?.platform) {
-      body.classList.add(`platform-${window.widgetAPI.platform === 'darwin' ? 'mac' : window.widgetAPI.platform === 'win32' ? 'win' : 'linux'}`);
+      const plat = window.widgetAPI.platform;
+      body.classList.add(`platform-${plat === 'darwin' ? 'mac' : plat === 'win32' ? 'win' : 'linux'}`);
     }
-    if (window.widgetAPI) {
+    if (window.widgetAPI?.getWindowState) {
       const winState = await window.widgetAPI.getWindowState();
-      state.alwaysOnTop = winState.alwaysOnTop;
-      state.opacity = winState.opacity;
+      applyHostState(winState);
     }
 
     widgetEl.style.opacity = String(state.opacity);

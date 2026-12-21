@@ -1,13 +1,14 @@
 {
   "name": "flip-study-timer",
-  "version": "1.0.0",
-  "description": "Minimalist Fliqlo-style floating Flip Clock study timer for Windows and macOS",
+  "version": "1.1.0",
+  "description": "Minimalist Fliqlo-style floating Flip Clock study timer customized for macOS",
   "author": "Phuc",
-  "license": "MIT",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:mac": "electron-builder --mac dmg zip",
+    "pack:mac": "electron-builder --mac dir --arm64",
+    "dist:mac": "electron-builder --mac dmg zip --arm64",
+    "dist:mac:universal": "electron-builder --mac dmg zip --arm64 --x64",
     "dist:win": "electron-builder --win nsis portable",
     "dist": "electron-builder"
   },
@@ -29,11 +30,15 @@
       "category": "public.app-category.productivity",
       "icon": "assets/icon.icns",
       "target": [
-        { "target": "dmg", "arch": ["arm64", "x64"] },
-        { "target": "zip", "arch": ["arm64", "x64"] }
+        { "target": "dmg", "arch": ["arm64"] },
+        { "target": "zip", "arch": ["arm64"] }
       ],
       "darkModeSupport": true,
-      "identity": null
+      "identity": null,
+      "extendInfo": {
+        "LSMinimumSystemVersion": "12.0",
+        "NSUserNotificationAlertStyle": "alert"
+      }
     },
     "dmg": {
       "title": "Flip Study Timer"

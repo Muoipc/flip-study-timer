@@ -10,8 +10,25 @@ contextBridge.exposeInMainWorld('widgetAPI', {
   setPanelOpen: (isOpen, minW, minH) => ipcRenderer.invoke('window:set-panel-open', isOpen, minW, minH),
   minimize: () => ipcRenderer.invoke('window:minimize'),
   close: () => ipcRenderer.invoke('window:close'),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
   setPreventSleep: (active) => ipcRenderer.invoke('power:set-prevent-sleep', active),
-  // Custom drag & 8-direction resize (eliminates Windows DWM corner artifact & hover flicker)
+
+  // macOS Native Customization APIs
+  setMacPref: (key, value) => ipcRenderer.invoke('mac:set-pref', key, value),
+  updateTrayStatus: (status) => ipcRenderer.send('tray:update-status', status),
+  notify: (title, body) => ipcRenderer.invoke('notify:send', { title, body }),
+  onHostCommand: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('host:command', handler);
+    return () => ipcRenderer.removeListener('host:command', handler);
+  },
+  onStateSync: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('host:state-sync', handler);
+    return () => ipcRenderer.removeListener('host:state-sync', handler);
+  },
+
+  // Custom drag & 8-direction resize (zero hover flicker / zero DPI drift)
   dragStart: () => ipcRenderer.send('window:drag-start'),
   dragMove: () => ipcRenderer.send('window:drag-move'),
   dragEnd: () => ipcRenderer.send('window:drag-end'),

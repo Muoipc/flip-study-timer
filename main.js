@@ -1,4 +1,15 @@
-const { app, BrowserWindow, ipcMain, screen, powerSaveBlocker } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  screen,
+  powerSaveBlocker,
+  Tray,
+  Menu,
+  nativeImage,
+  Notification,
+  globalShortcut,
+} = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -9,14 +20,29 @@ const DEFAULT_HEIGHT = 178;
 const MIN_WIDTH = 220;
 const MIN_HEIGHT = 110;
 const MARGIN = 20;
+const GLOBAL_TOGGLE_ACCEL = 'CommandOrControl+Shift+F';
 
 let mainWindow = null;
+let tray = null;
 let powerBlockerId = null;
+let isQuitting = false;
+
 let savedState = {
   alwaysOnTop: true,
   opacity: 1.0,
+  showTrayTimer: true,
+  hideDockIcon: false,
+  closeToTray: true,
+  globalShortcutEnabled: true,
   bounds: null,
 };
+
+let trayStatus = {
+  mode: 'countdown',
+  running: false,
+  titleText: '',
+};
+
 let prePanelBounds = null;
 let isPanelExpanded = false;
 
@@ -47,6 +73,50 @@ function saveState() {
   }
 }
 
+function getLoginItemEnabled() {
+  if (!IS_MAC || !app.isPackaged) return false;
+  try {
+    return Boolean(app.getLoginItemSettings().openAtLogin);
+  } catch {
+    return false;
+  }
+}
+
+function setLoginItemEnabled(enabled) {
+  if (!IS_MAC || !app.isPackaged) return false;
+  try {
+    app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+    return getLoginItemEnabled();
+  } catch {
+    return false;
+  }
+}
+
+function getPublicState() {
+  return {
+    alwaysOnTop: Boolean(savedState.alwaysOnTop),
+    opacity: Math.min(1, Math.max(0.35, Number(savedState.opacity) || 1)),
+    showTrayTimer: Boolean(savedState.showTrayTimer),
+    hideDockIcon: Boolean(savedState.hideDockIcon),
+    closeToTray: Boolean(savedState.closeToTray),
+    globalShortcutEnabled: Boolean(savedState.globalShortcutEnabled),
+    launchAtLogin: getLoginItemEnabled(),
+    isPackaged: app.isPackaged,
+  };
+}
+
+function broadcastStateSync() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('host:state-sync', getPublicState());
+  }
+}
+
+function sendHostCommand(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('host:command', payload);
+  }
+}
+
 function getTopRightBounds(width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT) {
   const { workArea } = screen.getPrimaryDisplay();
   return {
@@ -64,6 +134,365 @@ function isBoundsVisible(bounds) {
     const overlapY = bounds.y + bounds.height > workArea.y + 40 && bounds.y < workArea.y + workArea.height - 40;
     return overlapX && overlapY;
   });
+}
+
+function applyWindowLevelAndWorkspaces() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  if (IS_MAC) {
+    mainWindow.setHasShadow(false);
+    mainWindow.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
+    if (savedState.alwaysOnTop) {
+      mainWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+    } else {
+      mainWindow.setAlwaysOnTop(false, 'normal');
+    }
+  } else {
+    mainWindow.setAlwaysOnTop(
+      Boolean(savedState.alwaysOnTop),
+      savedState.alwaysOnTop ? 'floating' : 'normal'
+    );
+  }
+}
+
+function applyDockVisibility() {
+  if (!IS_MAC || !app.dock) return;
+  try {
+    if (savedState.hideDockIcon) {
+      app.dock.hide();
+      setTimeout(applyWindowLevelAndWorkspaces, 60);
+    } else {
+      Promise.resolve(app.dock.show()).then(() => {
+        try {
+          app.dock.setIcon(path.join(__dirname, 'assets', 'icon.png'));
+        } catch {
+          // Ignore icon error
+        }
+        setTimeout(applyWindowLevelAndWorkspaces, 60);
+      });
+    }
+  } catch {
+    // Ignore Dock transition errors
+  }
+}
+
+function syncGlobalShortcuts() {
+  try {
+    globalShortcut.unregister(GLOBAL_TOGGLE_ACCEL);
+    if (savedState.globalShortcutEnabled) {
+      globalShortcut.register(GLOBAL_TOGGLE_ACCEL, () => {
+        toggleWidgetVisibility();
+      });
+    }
+  } catch {
+    // Ignore shortcut registration conflicts
+  }
+}
+
+function showWidgetWindow(focus = false) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+  if (!mainWindow.isVisible()) {
+    if (IS_MAC && !focus) {
+      mainWindow.showInactive();
+    } else {
+      mainWindow.show();
+    }
+  }
+  if (focus) {
+    mainWindow.focus();
+  }
+  applyWindowLevelAndWorkspaces();
+  rebuildTrayMenu();
+}
+
+function hideWidgetWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (isPanelExpanded) {
+    sendHostCommand({ type: 'close-settings' });
+  }
+  saveState();
+  mainWindow.hide();
+  rebuildTrayMenu();
+}
+
+function toggleWidgetVisibility() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isVisible() && !mainWindow.isMinimized()) {
+    hideWidgetWindow();
+  } else {
+    showWidgetWindow(true);
+  }
+}
+
+function snapWindowTopRight() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const current = mainWindow.getBounds();
+  const target = getTopRightBounds(current.width, current.height);
+  mainWindow.setBounds(target);
+  if (isPanelExpanded && prePanelBounds) {
+    prePanelBounds = getTopRightBounds(prePanelBounds.width, prePanelBounds.height);
+  }
+  saveState();
+}
+
+function updateTrayTitle() {
+  if (!IS_MAC || !tray) return;
+  const shouldShow =
+    savedState.showTrayTimer &&
+    trayStatus.mode !== 'clock' &&
+    Boolean(trayStatus.titleText);
+
+  const nextTitle = shouldShow ? ` ${trayStatus.titleText}` : '';
+  tray.setTitle(nextTitle, { fontType: 'monospacedDigit' });
+}
+
+function rebuildTrayMenu() {
+  if (!tray) return;
+
+  const isVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+  const isClock = trayStatus.mode === 'clock';
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: isVisible ? 'Ẩn đồng hồ nổi' : 'Hiện đồng hồ nổi',
+      accelerator: savedState.globalShortcutEnabled ? 'CmdOrCtrl+Shift+F' : undefined,
+      click: () => toggleWidgetVisibility(),
+    },
+    { type: 'separator' },
+    {
+      label: trayStatus.running ? 'Tạm dừng (Pause)' : 'Bắt đầu (Start)',
+      enabled: !isClock,
+      click: () => sendHostCommand({ type: 'toggle-start' }),
+    },
+    {
+      label: 'Đặt lại (Reset)',
+      enabled: !isClock,
+      click: () => sendHostCommand({ type: 'reset' }),
+    },
+    { type: 'separator' },
+    {
+      label: 'Chế độ',
+      submenu: [
+        {
+          label: 'Pomodoro',
+          type: 'radio',
+          checked: trayStatus.mode === 'pomodoro',
+          click: () => sendHostCommand({ type: 'set-mode', mode: 'pomodoro' }),
+        },
+        {
+          label: 'Clock (Giờ thực)',
+          type: 'radio',
+          checked: trayStatus.mode === 'clock',
+          click: () => sendHostCommand({ type: 'set-mode', mode: 'clock' }),
+        },
+        {
+          label: 'Timer (Đếm ngược)',
+          type: 'radio',
+          checked: trayStatus.mode === 'countdown',
+          click: () => sendHostCommand({ type: 'set-mode', mode: 'countdown' }),
+        },
+        {
+          label: 'Stopwatch (Bấm giờ)',
+          type: 'radio',
+          checked: trayStatus.mode === 'stopwatch',
+          click: () => sendHostCommand({ type: 'set-mode', mode: 'stopwatch' }),
+        },
+      ],
+    },
+    {
+      label: 'Đưa về góc trên phải',
+      click: () => {
+        showWidgetWindow(false);
+        snapWindowTopRight();
+      },
+    },
+    {
+      label: 'Luôn nổi trên cùng',
+      type: 'checkbox',
+      checked: Boolean(savedState.alwaysOnTop),
+      click: (item) => {
+        savedState.alwaysOnTop = item.checked;
+        applyWindowLevelAndWorkspaces();
+        saveState();
+        broadcastStateSync();
+      },
+    },
+    ...(IS_MAC
+      ? [
+          { type: 'separator' },
+          {
+            label: 'Hiện giờ đếm trên Menu Bar',
+            type: 'checkbox',
+            checked: Boolean(savedState.showTrayTimer),
+            click: (item) => {
+              savedState.showTrayTimer = item.checked;
+              updateTrayTitle();
+              saveState();
+              broadcastStateSync();
+            },
+          },
+          {
+            label: 'Ẩn icon dưới thanh Dock',
+            type: 'checkbox',
+            checked: Boolean(savedState.hideDockIcon),
+            click: (item) => {
+              savedState.hideDockIcon = item.checked;
+              applyDockVisibility();
+              saveState();
+              broadcastStateSync();
+            },
+          },
+          {
+            label: 'Khởi động cùng macOS',
+            type: 'checkbox',
+            enabled: app.isPackaged,
+            checked: getLoginItemEnabled(),
+            click: (item) => {
+              setLoginItemEnabled(item.checked);
+              broadcastStateSync();
+              rebuildTrayMenu();
+            },
+          },
+        ]
+      : []),
+    { type: 'separator' },
+    {
+      label: 'Cài đặt...',
+      accelerator: 'CmdOrCtrl+,',
+      click: () => {
+        showWidgetWindow(true);
+        sendHostCommand({ type: 'open-settings' });
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'Thoát Flip Study Timer',
+      accelerator: 'CmdOrCtrl+Q',
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+
+  tray.setContextMenu(contextMenu);
+}
+
+function setupTray() {
+  if (tray) return;
+  try {
+    const iconPath = IS_MAC
+      ? path.join(__dirname, 'assets', 'trayTemplate.png')
+      : path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+
+    const img = nativeImage.createFromPath(iconPath);
+    if (IS_MAC) {
+      img.setTemplateImage(true);
+    }
+
+    tray = new Tray(img);
+    tray.setToolTip('Flip Study Timer (Option+Click để ẩn/hiện nhanh)');
+
+    tray.on('click', (event) => {
+      if (IS_MAC && event.altKey) {
+        toggleWidgetVisibility();
+      }
+    });
+
+    updateTrayTitle();
+    rebuildTrayMenu();
+  } catch {
+    // Ignore tray setup failure on headless environments
+  }
+}
+
+function setupMacAppMenu() {
+  if (!IS_MAC) return;
+
+  const template = [
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about', label: 'Giới thiệu Flip Study Timer' },
+        { type: 'separator' },
+        {
+          label: 'Cài đặt...',
+          accelerator: 'CmdOrCtrl+,',
+          click: () => {
+            showWidgetWindow(true);
+            sendHostCommand({ type: 'open-settings' });
+          },
+        },
+        { type: 'separator' },
+        { role: 'hide', label: 'Ẩn Flip Study Timer' },
+        { role: 'hideOthers', label: 'Ẩn cửa sổ khác' },
+        { role: 'unhide', label: 'Hiện tất cả' },
+        { type: 'separator' },
+        {
+          label: 'Thoát Flip Study Timer',
+          accelerator: 'CmdOrCtrl+Q',
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          },
+        },
+      ],
+    },
+    {
+      label: 'Chỉnh sửa',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'Cửa sổ',
+      submenu: [
+        {
+          label: 'Ẩn / Hiện đồng hồ nổi',
+          accelerator: 'CmdOrCtrl+Shift+F',
+          click: () => toggleWidgetVisibility(),
+        },
+        {
+          label: 'Đưa về góc trên phải',
+          accelerator: 'CmdOrCtrl+Shift+R',
+          click: () => {
+            showWidgetWindow(false);
+            snapWindowTopRight();
+          },
+        },
+        { type: 'separator' },
+        { role: 'minimize', label: 'Thu nhỏ' },
+        {
+          label: 'Đóng cửa sổ',
+          accelerator: 'CmdOrCtrl+W',
+          click: () => {
+            if (savedState.closeToTray) hideWidgetWindow();
+            else if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+          },
+        },
+      ],
+    },
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 function createWindow() {
@@ -87,6 +516,8 @@ function createWindow() {
     thickFrame: false,
     hasShadow: false,
     resizable: false,
+    fullscreenable: false,
+    maximizable: false,
     alwaysOnTop: Boolean(savedState.alwaysOnTop),
     show: true,
     webPreferences: {
@@ -96,19 +527,26 @@ function createWindow() {
     },
   });
 
-  if (savedState.alwaysOnTop) {
-    mainWindow.setAlwaysOnTop(true, 'floating');
-  }
-
-  if (IS_MAC) {
-    // Keep widget visible on every Space and above full-screen apps
-    mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    mainWindow.setHasShadow(false);
-  }
+  // Apply workspace & screen-saver level in exact macOS order
+  applyWindowLevelAndWorkspaces();
 
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
-  mainWindow.on('close', () => {
+  mainWindow.on('show', () => rebuildTrayMenu());
+  mainWindow.on('hide', () => rebuildTrayMenu());
+  mainWindow.on('minimize', () => rebuildTrayMenu());
+  mainWindow.on('restore', () => {
+    applyWindowLevelAndWorkspaces();
+    rebuildTrayMenu();
+  });
+
+  mainWindow.on('close', (event) => {
+    if (IS_MAC && !isQuitting && savedState.closeToTray) {
+      event.preventDefault();
+      hideWidgetWindow();
+      return;
+    }
+
     if (isPanelExpanded && prePanelBounds) {
       savedState.bounds = prePanelBounds;
       isPanelExpanded = false;
@@ -145,7 +583,7 @@ ipcMain.on('window:drag-end', () => {
   saveState();
 });
 
-// ---------- Smooth Custom 8-Direction Resize (works cleanly with thickFrame: false) ----------
+// ---------- Smooth Custom 8-Direction Resize ----------
 ipcMain.on('window:resize-start', (_event, dir) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   resizeSession = {
@@ -195,23 +633,76 @@ ipcMain.on('window:resize-end', () => {
   saveState();
 });
 
-// ---------- Standard Window IPC Handlers ----------
-ipcMain.handle('window:get-state', () => ({
-  alwaysOnTop: Boolean(savedState.alwaysOnTop),
-  opacity: Math.min(1, Math.max(0.35, Number(savedState.opacity) || 1)),
-}));
+// ---------- Tray Status Updates from Renderer ----------
+ipcMain.on('tray:update-status', (_event, next) => {
+  if (!next || typeof next !== 'object') return;
+  const prevRunning = trayStatus.running;
+  const prevMode = trayStatus.mode;
+  const prevText = trayStatus.titleText;
+
+  trayStatus = {
+    mode: String(next.mode || trayStatus.mode),
+    running: Boolean(next.running),
+    titleText: typeof next.titleText === 'string' ? next.titleText : '',
+  };
+
+  if (prevText !== trayStatus.titleText || prevMode !== trayStatus.mode) {
+    updateTrayTitle();
+  }
+  if (prevRunning !== trayStatus.running || prevMode !== trayStatus.mode) {
+    rebuildTrayMenu();
+  }
+});
+
+// ---------- Standard & macOS Window IPC Handlers ----------
+ipcMain.handle('window:get-state', () => getPublicState());
 
 ipcMain.handle('window:set-always-on-top', (_event, enabled) => {
   savedState.alwaysOnTop = Boolean(enabled);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.setAlwaysOnTop(savedState.alwaysOnTop, savedState.alwaysOnTop ? (IS_MAC ? 'screen-saver' : 'floating') : 'normal');
-  }
+  applyWindowLevelAndWorkspaces();
   saveState();
+  rebuildTrayMenu();
   return savedState.alwaysOnTop;
 });
 
+ipcMain.handle('mac:set-pref', (_event, key, value) => {
+  const boolVal = Boolean(value);
+  if (key === 'showTrayTimer') {
+    savedState.showTrayTimer = boolVal;
+    updateTrayTitle();
+  } else if (key === 'hideDockIcon') {
+    savedState.hideDockIcon = boolVal;
+    applyDockVisibility();
+  } else if (key === 'closeToTray') {
+    savedState.closeToTray = boolVal;
+  } else if (key === 'globalShortcutEnabled') {
+    savedState.globalShortcutEnabled = boolVal;
+    syncGlobalShortcuts();
+  } else if (key === 'launchAtLogin') {
+    setLoginItemEnabled(boolVal);
+  }
+  saveState();
+  rebuildTrayMenu();
+  return getPublicState();
+});
+
+ipcMain.handle('notify:send', (_event, payload) => {
+  try {
+    if (Notification.isSupported() && payload) {
+      const n = new Notification({
+        title: String(payload.title || 'Flip Study Timer'),
+        body: String(payload.body || ''),
+        silent: true,
+      });
+      n.on('click', () => showWidgetWindow(true));
+      n.show();
+    }
+  } catch {
+    // Ignore notification errors
+  }
+});
+
 ipcMain.handle('window:set-opacity', (_event, opacity) => {
-  // Opacity is rendered via CSS on #widget to preserve Windows per-pixel alpha corners
   const val = Math.min(1, Math.max(0.35, Number(opacity) || 1));
   savedState.opacity = val;
   saveState();
@@ -219,14 +710,7 @@ ipcMain.handle('window:set-opacity', (_event, opacity) => {
 });
 
 ipcMain.handle('window:snap-top-right', () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const current = mainWindow.getBounds();
-  const target = getTopRightBounds(current.width, current.height);
-  mainWindow.setBounds(target);
-  if (isPanelExpanded && prePanelBounds) {
-    prePanelBounds = getTopRightBounds(prePanelBounds.width, prePanelBounds.height);
-  }
-  saveState();
+  snapWindowTopRight();
 });
 
 ipcMain.handle('window:adjust-card-count', (_event, cardCount) => {
@@ -257,7 +741,7 @@ ipcMain.handle('window:adjust-card-count', (_event, cardCount) => {
   saveState();
 });
 
-ipcMain.handle('window:set-panel-open', (_event, isOpen, minW = 380, minH = 420) => {
+ipcMain.handle('window:set-panel-open', (_event, isOpen, minW = 390, minH = 460) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
 
   if (isOpen) {
@@ -302,7 +786,10 @@ ipcMain.handle('window:set-panel-open', (_event, isOpen, minW = 380, minH = 420)
 });
 
 ipcMain.handle('window:minimize', () => {
-  if (mainWindow && !mainWindow.isDestroyed()) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (IS_MAC && savedState.hideDockIcon) {
+    hideWidgetWindow();
+  } else {
     mainWindow.minimize();
   }
 });
@@ -311,6 +798,11 @@ ipcMain.handle('window:close', () => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.close();
   }
+});
+
+ipcMain.handle('app:quit', () => {
+  isQuitting = true;
+  app.quit();
 });
 
 ipcMain.handle('power:set-prevent-sleep', (_event, active) => {
@@ -330,33 +822,38 @@ if (!gotLock) {
 } else {
   app.setAppUserModelId('com.flipstudytimer.app');
 
-  app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
+  app.on('before-quit', () => {
+    isQuitting = true;
+  });
+
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    if (powerBlockerId !== null && powerSaveBlocker.isStarted(powerBlockerId)) {
+      powerSaveBlocker.stop(powerBlockerId);
+      powerBlockerId = null;
     }
   });
 
+  app.on('second-instance', () => {
+    showWidgetWindow(true);
+  });
+
   app.whenReady().then(() => {
-    if (IS_MAC && app.dock) {
-      try {
-        app.dock.setIcon(path.join(__dirname, 'assets', 'icon.png'));
-      } catch {
-        // Ignore missing icon
-      }
-    }
+    loadState();
+    setupMacAppMenu();
     createWindow();
+    setupTray();
+    applyDockVisibility();
+    syncGlobalShortcuts();
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      showWidgetWindow(true);
     });
   });
 
   app.on('window-all-closed', () => {
-    if (powerBlockerId !== null && powerSaveBlocker.isStarted(powerBlockerId)) {
-      powerSaveBlocker.stop(powerBlockerId);
+    if (!IS_MAC) {
+      app.quit();
     }
-    app.quit();
   });
 }

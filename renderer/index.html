@@ -9,7 +9,7 @@
 </head>
 <body class="theme-dark tone-classic auto-hide">
   <div id="widget" class="widget-shell">
-    <!-- 8-direction invisible resize handles (works cleanly with thickFrame: false) -->
+    <!-- 8-direction invisible resize handles -->
     <div class="resize-handle rh-n" data-resize="n"></div>
     <div class="resize-handle rh-s" data-resize="s"></div>
     <div class="resize-handle rh-e" data-resize="e"></div>
@@ -22,8 +22,8 @@
     <!-- Clean Minimalist Top Header: Mode Tabs + Subtle Actions -->
     <header class="top-header" id="topHeader">
       <div class="header-left ui-hover-only">
-        <button id="btnPin" class="ghost-btn active" title="Luôn nổi trên cùng (T)">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+        <button id="btnPin" class="ghost-btn active" title="Luôn nổi trên cùng (T)" aria-label="Luôn nổi trên cùng">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
             <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
           </svg>
         </button>
@@ -37,19 +37,19 @@
       </nav>
 
       <div class="header-right ui-hover-only">
-        <button id="btnSettings" class="ghost-btn" title="Cài đặt (⚙)">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <button id="btnSettings" class="ghost-btn" title="Cài đặt (⌘,)" aria-label="Cài đặt">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
         </button>
-        <button id="btnMin" class="ghost-btn" title="Thu nhỏ">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+        <button id="btnMin" class="ghost-btn" title="Thu nhỏ" aria-label="Thu nhỏ">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
         </button>
-        <button id="btnClose" class="ghost-btn danger" title="Đóng">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <button id="btnClose" class="ghost-btn danger" title="Đóng / Thu về Menu Bar (⌘W)" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
             <line x1="6" y1="6" x2="18" y2="18"/>
             <line x1="18" y1="6" x2="6" y2="18"/>
           </svg>
@@ -94,23 +94,23 @@
     <!-- Bottom hover floating controls -->
     <div class="bottom-bar ui-overlay">
       <div class="control-pill">
-        <button id="btnStartPause" class="pill-btn primary" title="Bắt đầu / Tạm dừng (Space)">
-          <svg id="iconPlay" viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+        <button id="btnStartPause" class="pill-btn primary" title="Bắt đầu / Tạm dừng (Space)" aria-label="Bắt đầu hoặc Tạm dừng">
+          <svg id="iconPlay" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
             <polygon points="6,4 20,12 6,20"/>
           </svg>
-          <svg id="iconPause" class="hidden" viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+          <svg id="iconPause" class="hidden" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
             <rect x="6" y="4" width="4" height="16" rx="1"/>
             <rect x="14" y="4" width="4" height="16" rx="1"/>
           </svg>
         </button>
-        <button id="btnReset" class="pill-btn" title="Đặt lại (R)">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="btnReset" class="pill-btn" title="Đặt lại (R)" aria-label="Đặt lại">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="1 4 1 10 7 10"/>
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
           </svg>
         </button>
-        <button id="btnSkip" class="pill-btn hidden" title="Chuyển nhanh Focus / Break">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+        <button id="btnSkip" class="pill-btn hidden" title="Chuyển nhanh Focus / Break" aria-label="Bỏ qua phiên hiện tại">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">
             <polygon points="5,4 15,12 5,20"/>
             <rect x="16" y="4" width="3" height="16" rx="1"/>
           </svg>
@@ -124,8 +124,13 @@
     <!-- Settings Overlay Panel -->
     <aside id="settingsPanel" class="settings-panel hidden">
       <div class="settings-header">
-        <span class="settings-title">Cài đặt Flip Clock</span>
-        <button id="btnCloseSettings" class="icon-btn" title="Đóng cài đặt (Esc)">✕</button>
+        <span class="settings-title">Cài đặt Flip Study Timer</span>
+        <button id="btnCloseSettings" class="icon-btn" title="Đóng cài đặt (Esc)" aria-label="Đóng cài đặt">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"/>
+            <line x1="18" y1="6" x2="6" y2="18"/>
+          </svg>
+        </button>
       </div>
 
       <div class="settings-body">
@@ -145,6 +150,7 @@
           <label class="group-label">Thời gian đếm ngược (Timer)</label>
           <div class="preset-row">
             <button class="chip-btn" data-preset="1500">25m</button>
+            <button class="chip-btn" data-preset="2700">45m</button>
             <button class="chip-btn" data-preset="3600">1h</button>
             <button class="chip-btn" data-preset="7200">2h</button>
             <button class="chip-btn" data-preset="10800">3h</button>
@@ -170,13 +176,12 @@
 
         <!-- Pomodoro Config -->
         <section class="setting-group hidden" id="sectionPomodoro">
-          <label class="group-label">Pomodoro (Focus Đen → Break Trắng)</label>
+          <label class="group-label">Pomodoro (Tự đảo tương phản Focus / Break)</label>
           <div class="preset-row">
-            <button class="chip-btn" data-pomo="5,1">5p / 1p</button>
-            <button class="chip-btn" data-pomo="10,2">10p / 2p</button>
             <button class="chip-btn" data-pomo="25,5">25 / 5</button>
-            <button class="chip-btn" data-pomo="45,15">45 / 15</button>
+            <button class="chip-btn" data-pomo="45,10">45 / 10</button>
             <button class="chip-btn" data-pomo="50,10">50 / 10</button>
+            <button class="chip-btn" data-pomo="60,15">60 / 15</button>
           </div>
           <div class="preset-row">
             <button class="chip-btn" data-pomo-break="5">Nghỉ 5p</button>
@@ -196,7 +201,7 @@
             <button id="btnApplyPomo" class="apply-btn">Áp dụng</button>
           </div>
           <div class="toggle-row">
-            <span>Tự động chạy vòng tiếp theo</span>
+            <span>Tự động chuyển sang vòng kế tiếp</span>
             <input id="chkPomoAuto" type="checkbox" checked />
           </div>
         </section>
@@ -210,6 +215,17 @@
           </div>
         </section>
 
+        <!-- Theme / Tone Config (Added Editorial Sepia!) -->
+        <section class="setting-group">
+          <label class="group-label">Giao diện &amp; Tông màu</label>
+          <div class="segmented" id="toneSegmented">
+            <button data-tone="classic" class="seg-btn active">Classic</button>
+            <button data-tone="white" class="seg-btn">Trắng</button>
+            <button data-tone="amber" class="seg-btn">Ấm mắt</button>
+            <button data-tone="sepia" class="seg-btn">Sepia</button>
+          </div>
+        </section>
+
         <!-- Seconds Display Options -->
         <section class="setting-group">
           <label class="group-label">Hiển thị giây</label>
@@ -220,15 +236,26 @@
           </div>
         </section>
 
-        <!-- Window Options -->
+        <!-- Alerts & Window Options -->
         <section class="setting-group">
-          <label class="group-label">Hiển thị & Cửa sổ</label>
+          <label class="group-label">Âm báo &amp; Cửa sổ</label>
           <div class="toggle-row">
-            <span>Luôn nổi trên cửa sổ khác</span>
+            <span class="inline-label-group">
+              Âm báo chuông nhẹ khi hết phiên
+              <button id="btnTestSound" class="inline-action-btn" type="button">Nghe thử</button>
+            </span>
+            <input id="chkSoundAlert" type="checkbox" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Thông báo hệ thống khi hết giờ</span>
+            <input id="chkNotifyAlert" type="checkbox" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Luôn nổi trên cửa sổ &amp; Fullscreen</span>
             <input id="chkAlwaysOnTop" type="checkbox" checked />
           </div>
           <div class="toggle-row">
-            <span>Tự ẩn nút thao tác khi không rê chuột</span>
+            <span>Tự ẩn thanh điều khiển khi rời chuột</span>
             <input id="chkAutoHide" type="checkbox" checked />
           </div>
           <div class="slider-row">
@@ -237,13 +264,28 @@
           </div>
         </section>
 
-        <!-- Digit Color Tone -->
-        <section class="setting-group">
-          <label class="group-label">Tông màu chữ số (Chế độ tối)</label>
-          <div class="segmented" id="toneSegmented">
-            <button data-tone="classic" class="seg-btn active">Classic</button>
-            <button data-tone="white" class="seg-btn">Trắng sáng</button>
-            <button data-tone="amber" class="seg-btn">Ấm mắt</button>
+        <!-- macOS Exclusive Customizations -->
+        <section class="setting-group mac-only" id="sectionMacOptions">
+          <label class="group-label">Tùy chỉnh macOS</label>
+          <div class="toggle-row">
+            <span>Hiện thời gian đếm trên thanh Menu Bar</span>
+            <input id="chkShowTrayTimer" type="checkbox" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Ẩn icon dưới thanh Dock (Chế độ Widget)</span>
+            <input id="chkHideDockIcon" type="checkbox" />
+          </div>
+          <div class="toggle-row">
+            <span>Nút đóng thu gọn về Menu Bar</span>
+            <input id="chkCloseToTray" type="checkbox" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Phím tắt ẩn/hiện toàn cục (⌘⇧F)</span>
+            <input id="chkGlobalShortcut" type="checkbox" checked />
+          </div>
+          <div class="toggle-row">
+            <span>Khởi động cùng macOS</span>
+            <input id="chkLaunchAtLogin" type="checkbox" />
           </div>
         </section>
 
@@ -251,10 +293,19 @@
         <section class="setting-group">
           <div class="utility-row">
             <div class="today-summary">
-              Đã học hôm nay: <strong id="settingsDailyVal">0m 00s</strong>
-              <button id="btnResetDaily" class="link-btn">Reset</button>
+              Hôm nay: <strong id="settingsDailyVal">0m 00s</strong>
+              <button id="btnResetDaily" class="link-btn" type="button">Reset</button>
             </div>
-            <button id="btnSnapTopRight" class="chip-btn">↗ Góc trên phải</button>
+            <div class="utility-actions">
+              <button id="btnSnapTopRight" class="chip-btn icon-chip" type="button" title="Đưa đồng hồ về góc trên bên phải màn hình">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="7" y1="17" x2="17" y2="7"/>
+                  <polyline points="8 7 17 7 17 16"/>
+                </svg>
+                <span>Góc phải</span>
+              </button>
+              <button id="btnQuitApp" class="chip-btn danger-chip" type="button" title="Thoát hẳn ứng dụng (⌘Q)">Thoát ⌘Q</button>
+            </div>
           </div>
         </section>
       </div>
