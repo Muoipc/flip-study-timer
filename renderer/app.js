@@ -178,6 +178,74 @@
         osc.connect(g).connect(master);
         osc.start(now);
         osc.stop(now + 0.1);
+      } else if (style === 'paper') {
+        // Crisp book / calendar page turn swish
+        const buf = getNoiseBuffer(ctx);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1600, now);
+        bp.frequency.exponentialRampToValueAtTime(3400, now + 0.09);
+        bp.Q.setValueAtTime(0.9, now);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.32, now + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+        src.connect(bp).connect(g).connect(master);
+        src.start(now);
+        src.stop(now + 0.115);
+      } else if (style === 'typewriter') {
+        // Vintage mechanical typewriter metallic strike
+        const buf = getNoiseBuffer(ctx);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(3100, now);
+        hp.Q.setValueAtTime(2.6, now);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.45, now + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+        src.connect(hp).connect(g).connect(master);
+        src.start(now);
+        src.stop(now + 0.036);
+
+        const clack = ctx.createOscillator();
+        clack.type = 'square';
+        clack.frequency.setValueAtTime(880, now);
+        clack.frequency.exponentialRampToValueAtTime(220, now + 0.024);
+        const cg = ctx.createGain();
+        cg.gain.setValueAtTime(0.14, now);
+        cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+        clack.connect(cg).connect(master);
+        clack.start(now);
+        clack.stop(now + 0.03);
+      } else if (style === 'bamboo') {
+        // Hollow zen bamboo clack (shishi-odoshi)
+        const osc1 = ctx.createOscillator();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(620, now);
+        osc1.frequency.exponentialRampToValueAtTime(540, now + 0.085);
+        const g1 = ctx.createGain();
+        g1.gain.setValueAtTime(0.001, now);
+        g1.gain.linearRampToValueAtTime(0.36, now + 0.004);
+        g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+        osc1.connect(g1).connect(master);
+        osc1.start(now);
+        osc1.stop(now + 0.115);
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(1240, now);
+        osc2.frequency.exponentialRampToValueAtTime(1060, now + 0.04);
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.12, now);
+        g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+        osc2.connect(g2).connect(master);
+        osc2.start(now);
+        osc2.stop(now + 0.05);
       } else {
         // 'soft' — ultra-subtle low-pass tap
         const osc = ctx.createOscillator();
