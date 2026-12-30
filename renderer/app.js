@@ -9,42 +9,259 @@
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   }
 
-  // ---------- Soft WebAudio Study Chime (Zero external audio files) ----------
+  // ---------- WebAudio Sound Engine (Flip Sounds + Completion Chimes) ----------
   let audioCtx = null;
+  let noiseBuffer = null;
 
-  function playChime(kind = 'complete') {
+  function getAudioCtx() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function getNoiseBuffer(ctx) {
+    if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
+    const len = Math.floor(ctx.sampleRate * 0.12);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    noiseBuffer = buf;
+    return buf;
+  }
+
+  function playFlipSound(style = 'flip', volumePct = 55) {
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      if (!audioCtx) audioCtx = new AudioCtx();
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
+      const vol = Math.min(1, Math.max(0, Number(volumePct) / 100));
+      if (vol <= 0.001) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(vol, now);
+      master.connect(ctx.destination);
+
+      if (style === 'flip') {
+        // Classic 2-stage mechanical flip card: crisp release tick + lower card slap
+        const buf = getNoiseBuffer(ctx);
+
+        const n1 = ctx.createBufferSource();
+        n1.buffer = buf;
+        const f1 = ctx.createBiquadFilter();
+        f1.type = 'bandpass';
+        f1.frequency.setValueAtTime(2400, now);
+        f1.Q.setValueAtTime(1.8, now);
+        const g1 = ctx.createGain();
+        g1.gain.setValueAtTime(0.001, now);
+        g1.gain.linearRampToValueAtTime(0.28, now + 0.004);
+        g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+        n1.connect(f1).connect(g1).connect(master);
+        n1.start(now);
+        n1.stop(now + 0.032);
+
+        const n2 = ctx.createBufferSource();
+        n2.buffer = buf;
+        const f2 = ctx.createBiquadFilter();
+        f2.type = 'bandpass';
+        f2.frequency.setValueAtTime(920, now + 0.038);
+        f2.Q.setValueAtTime(1.1, now + 0.038);
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.001, now + 0.038);
+        g2.gain.linearRampToValueAtTime(0.45, now + 0.043);
+        g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+        n2.connect(f2).connect(g2).connect(master);
+        n2.start(now + 0.038);
+        n2.stop(now + 0.1);
+
+        const thud = ctx.createOscillator();
+        thud.type = 'triangle';
+        thud.frequency.setValueAtTime(175, now + 0.038);
+        thud.frequency.exponentialRampToValueAtTime(68, now + 0.088);
+        const tg = ctx.createGain();
+        tg.gain.setValueAtTime(0.22, now + 0.038);
+        tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        thud.connect(tg).connect(master);
+        thud.start(now + 0.038);
+        thud.stop(now + 0.095);
+      } else if (style === 'wood') {
+        // Warm wooden metronome / woodblock knock
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(760, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.38, now + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+        osc.connect(g).connect(master);
+        osc.start(now);
+        osc.stop(now + 0.07);
+
+        const bodyOsc = ctx.createOscillator();
+        bodyOsc.type = 'triangle';
+        bodyOsc.frequency.setValueAtTime(290, now);
+        bodyOsc.frequency.exponentialRampToValueAtTime(180, now + 0.05);
+        const bg = ctx.createGain();
+        bg.gain.setValueAtTime(0.18, now);
+        bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+        bodyOsc.connect(bg).connect(master);
+        bodyOsc.start(now);
+        bodyOsc.stop(now + 0.06);
+      } else if (style === 'watch') {
+        // Crisp Swiss mechanical watch tick
+        const buf = getNoiseBuffer(ctx);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(3800, now);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.34, now + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+        src.connect(hp).connect(g).connect(master);
+        src.start(now);
+        src.stop(now + 0.022);
+
+        const ping = ctx.createOscillator();
+        ping.type = 'sine';
+        ping.frequency.setValueAtTime(4200, now);
+        const pg = ctx.createGain();
+        pg.gain.setValueAtTime(0.08, now);
+        pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+        ping.connect(pg).connect(master);
+        ping.start(now);
+        ping.stop(now + 0.018);
+      } else if (style === 'keycap') {
+        // Deep creamy mechanical keyboard "thock"
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(85, now + 0.055);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.42, now + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.062);
+        osc.connect(g).connect(master);
+        osc.start(now);
+        osc.stop(now + 0.068);
+
+        const buf = getNoiseBuffer(ctx);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1400, now);
+        bp.Q.setValueAtTime(1.5, now);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.24, now);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+        src.connect(bp).connect(ng).connect(master);
+        src.start(now);
+        src.stop(now + 0.026);
+      } else if (style === 'drop') {
+        // Gentle water droplet plop
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1180, now + 0.075);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.24, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+        osc.connect(g).connect(master);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else {
+        // 'soft' — ultra-subtle low-pass tap
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.032);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.18, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+        osc.connect(g).connect(master);
+        osc.start(now);
+        osc.stop(now + 0.045);
+      }
+    } catch {
+      // Ignore WebAudio restriction errors
+    }
+  }
+
+  function playChime(kind = 'complete', styleOverride = null) {
+    try {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+
+      const style = styleOverride || settings?.chimeStyle || 'warm';
+      const now = ctx.currentTime;
+
+      let notes = [];
+      let wave = 'sine';
+
+      if (style === 'zen') {
+        // Resonant bronze singing bowl harmonic
+        const base = kind === 'break' ? 432 : 528;
+        notes = [
+          { freq: base, offset: 0, dur: 1.5, gain: 0.14 },
+          { freq: base * 2.0, offset: 0, dur: 1.1, gain: 0.05 },
+          { freq: base * 2.98, offset: 0.01, dur: 0.75, gain: 0.025 },
+        ];
+      } else if (style === 'piano') {
+        wave = 'triangle';
+        notes = kind === 'break'
+          ? [
+              { freq: 783.99, offset: 0, dur: 0.5, gain: 0.12 },
+              { freq: 659.25, offset: 0.13, dur: 0.55, gain: 0.11 },
+              { freq: 523.25, offset: 0.26, dur: 0.75, gain: 0.13 },
+            ]
+          : [
+              { freq: 523.25, offset: 0, dur: 0.45, gain: 0.11 },
+              { freq: 659.25, offset: 0.12, dur: 0.5, gain: 0.12 },
+              { freq: 783.99, offset: 0.24, dur: 0.75, gain: 0.14 },
+            ];
+      } else if (style === 'digital') {
+        wave = 'square';
+        const f = kind === 'break' ? 880 : 1046.5;
+        notes = [
+          { freq: f, offset: 0, dur: 0.09, gain: 0.055 },
+          { freq: f, offset: 0.13, dur: 0.09, gain: 0.055 },
+          { freq: f * 1.25, offset: 0.28, dur: 0.16, gain: 0.06 },
+        ];
+      } else {
+        // 'warm' default
+        notes = kind === 'break'
+          ? [
+              { freq: 783.99, offset: 0, dur: 0.45, gain: 0.12 },
+              { freq: 587.33, offset: 0.18, dur: 0.65, gain: 0.11 },
+            ]
+          : [
+              { freq: 659.25, offset: 0, dur: 0.42, gain: 0.11 },
+              { freq: 880.0, offset: 0.16, dur: 0.7, gain: 0.13 },
+            ];
       }
 
-      const now = audioCtx.currentTime;
-      // Ascending warm chime for Focus/Complete, calm descending chime for Break
-      const notes = kind === 'break'
-        ? [
-            { freq: 783.99, offset: 0, dur: 0.45, gain: 0.12 },   // G5
-            { freq: 587.33, offset: 0.18, dur: 0.65, gain: 0.11 } // D5
-          ]
-        : [
-            { freq: 659.25, offset: 0, dur: 0.42, gain: 0.11 },   // E5
-            { freq: 880.0, offset: 0.16, dur: 0.7, gain: 0.13 }   // A5
-          ];
-
       for (const note of notes) {
-        const osc = audioCtx.createOscillator();
-        const gainNode = audioCtx.createGain();
-        osc.type = 'sine';
+        const osc = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+        osc.type = wave;
         osc.frequency.setValueAtTime(note.freq, now + note.offset);
 
         gainNode.gain.setValueAtTime(0.0001, now + note.offset);
-        gainNode.gain.exponentialRampToValueAtTime(note.gain, now + note.offset + 0.02);
+        gainNode.gain.exponentialRampToValueAtTime(note.gain, now + note.offset + 0.015);
         gainNode.gain.exponentialRampToValueAtTime(0.0001, now + note.offset + note.dur);
 
         osc.connect(gainNode);
-        gainNode.connect(audioCtx.destination);
+        gainNode.connect(ctx.destination);
 
         osc.start(now + note.offset);
         osc.stop(now + note.offset + note.dur + 0.03);
@@ -68,7 +285,7 @@
 
     setValue(nextVal, animate = true) {
       const str = String(nextVal);
-      if (str === this.value) return;
+      if (str === this.value) return false;
 
       const prev = this.value;
       this.value = str;
@@ -81,7 +298,7 @@
         this.bottomStatic.textContent = str;
         this.topFlap.textContent = str;
         this.bottomFlap.textContent = str;
-        return;
+        return true;
       }
 
       clearTimeout(this.animTimer);
@@ -100,6 +317,7 @@
         this.topFlap.textContent = str;
         this.el.classList.remove('flipping');
       }, 460);
+      return true;
     }
 
     setFinished(flag) {
@@ -114,6 +332,10 @@
     autoHide: true,
     tone: 'classic', // 'classic' | 'white' | 'amber' | 'sepia'
     soundAlert: true,
+    chimeStyle: 'warm', // 'warm' | 'zen' | 'piano' | 'digital'
+    flipSoundFreq: 'minute', // 'off' | 'minute' | 'second'
+    flipSoundType: 'flip', // 'flip' | 'wood' | 'watch' | 'keycap' | 'drop' | 'soft'
+    flipSoundVolume: 55,
     notifyAlert: true,
     countdownDurationSec: 3 * 3600,
     pomoFocusMin: 25,
@@ -254,6 +476,13 @@
 
   const chkSoundAlert = document.getElementById('chkSoundAlert');
   const btnTestSound = document.getElementById('btnTestSound');
+  const chimeStyleSegmented = document.getElementById('chimeStyleSegmented');
+  const sectionFlipSound = document.getElementById('sectionFlipSound');
+  const flipFreqSegmented = document.getElementById('flipFreqSegmented');
+  const flipSoundGrid = document.getElementById('flipSoundGrid');
+  const rangeFlipVolume = document.getElementById('rangeFlipVolume');
+  const flipVolVal = document.getElementById('flipVolVal');
+  const btnTestFlipSound = document.getElementById('btnTestFlipSound');
   const chkNotifyAlert = document.getElementById('chkNotifyAlert');
   const chkAlwaysOnTop = document.getElementById('chkAlwaysOnTop');
   const chkAutoHide = document.getElementById('chkAutoHide');
@@ -369,6 +598,19 @@
     secondsModeSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.secMode === settings.secondsMode);
     });
+    flipFreqSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.flipFreq === settings.flipSoundFreq);
+    });
+    flipSoundGrid.querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.flipSound === settings.flipSoundType);
+    });
+    chimeStyleSegmented.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.chimeStyle === settings.chimeStyle);
+    });
+
+    sectionFlipSound.classList.toggle('sound-off', settings.flipSoundFreq === 'off');
+    rangeFlipVolume.value = String(settings.flipSoundVolume);
+    flipVolVal.textContent = `${settings.flipSoundVolume}%`;
 
     chkSoundAlert.checked = Boolean(settings.soundAlert);
     chkNotifyAlert.checked = Boolean(settings.notifyAlert);
@@ -478,10 +720,20 @@
     ampmBadge.textContent = ampm;
     ampmBadge.classList.toggle('hidden', !ampm);
 
-    cardHours.setValue(hStr, animate);
-    cardMinutes.setValue(mStr, animate);
-    cardSeconds.setValue(sStr, animate);
+    const hChanged = cardHours.setValue(hStr, animate);
+    const mChanged = cardMinutes.setValue(mStr, animate);
+    const sChanged = cardSeconds.setValue(sStr, animate);
     cornerSeconds.textContent = sStr;
+
+    // Trigger mechanical flip sound on live ticks
+    if (animate && settings.flipSoundFreq !== 'off' && (state.running || settings.mode === 'clock')) {
+      const shouldPlay = settings.flipSoundFreq === 'second'
+        ? (sChanged || mChanged || hChanged)
+        : (mChanged || hChanged);
+      if (shouldPlay) {
+        playFlipSound(settings.flipSoundType, settings.flipSoundVolume);
+      }
+    }
 
     pushTrayStatus(hNum, mStr, sStr);
   }
@@ -864,6 +1116,54 @@
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
     setSecondsMode(btn.dataset.secMode);
+  });
+
+  flipFreqSegmented.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    settings.flipSoundFreq = btn.dataset.flipFreq;
+    saveSettings();
+    syncControlsUI();
+    if (settings.flipSoundFreq !== 'off') {
+      playFlipSound(settings.flipSoundType, settings.flipSoundVolume);
+    }
+  });
+
+  flipSoundGrid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip-btn');
+    if (!btn) return;
+    settings.flipSoundType = btn.dataset.flipSound;
+    if (settings.flipSoundFreq === 'off') {
+      settings.flipSoundFreq = 'minute';
+    }
+    saveSettings();
+    syncControlsUI();
+    playFlipSound(settings.flipSoundType, settings.flipSoundVolume);
+  });
+
+  rangeFlipVolume.addEventListener('input', () => {
+    settings.flipSoundVolume = Number(rangeFlipVolume.value);
+    flipVolVal.textContent = `${settings.flipSoundVolume}%`;
+    saveSettings();
+  });
+
+  rangeFlipVolume.addEventListener('change', () => {
+    if (settings.flipSoundVolume > 0) {
+      playFlipSound(settings.flipSoundType, settings.flipSoundVolume);
+    }
+  });
+
+  btnTestFlipSound.addEventListener('click', () => {
+    playFlipSound(settings.flipSoundType, settings.flipSoundVolume || 55);
+  });
+
+  chimeStyleSegmented.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    settings.chimeStyle = btn.dataset.chimeStyle;
+    saveSettings();
+    syncControlsUI();
+    playChime('complete', settings.chimeStyle);
   });
 
   chkSoundAlert.addEventListener('change', () => {

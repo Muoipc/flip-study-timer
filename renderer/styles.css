@@ -787,6 +787,55 @@ body.auto-hide.panel-open .ui-overlay .control-pill {
   color: var(--accent-text);
 }
 
+.group-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.group-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vol-readout {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 30px;
+  text-align: right;
+}
+
+.sound-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.sound-grid .chip-btn {
+  padding: 5px 6px;
+  text-align: center;
+  font-size: 10.5px;
+}
+
+.sound-grid .chip-btn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.compact-slider {
+  margin-top: 1px;
+}
+
+#sectionFlipSound.sound-off .sound-grid,
+#sectionFlipSound.sound-off .compact-slider {
+  opacity: 0.45;
+}
+
 .icon-chip {
   display: inline-flex;
   align-items: center;

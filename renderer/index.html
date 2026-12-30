@@ -236,15 +236,48 @@
           </div>
         </section>
 
+        <!-- Mechanical Flip Sound Options -->
+        <section class="setting-group" id="sectionFlipSound">
+          <div class="group-header-row">
+            <label class="group-label">Tiếng lật thẻ cơ học</label>
+            <div class="group-header-meta">
+              <button id="btnTestFlipSound" class="inline-action-btn" type="button">Nghe thử</button>
+              <span id="flipVolVal" class="vol-readout">55%</span>
+            </div>
+          </div>
+          <div class="segmented" id="flipFreqSegmented">
+            <button data-flip-freq="off" class="seg-btn">Tắt</button>
+            <button data-flip-freq="minute" class="seg-btn active">Mỗi phút</button>
+            <button data-flip-freq="second" class="seg-btn">Mỗi giây</button>
+          </div>
+          <div class="sound-grid" id="flipSoundGrid">
+            <button data-flip-sound="flip" class="chip-btn active" type="button">Cơ học</button>
+            <button data-flip-sound="wood" class="chip-btn" type="button">Gỗ trầm</button>
+            <button data-flip-sound="watch" class="chip-btn" type="button">Đồng hồ kim</button>
+            <button data-flip-sound="keycap" class="chip-btn" type="button">Phím cơ</button>
+            <button data-flip-sound="drop" class="chip-btn" type="button">Giọt nước</button>
+            <button data-flip-sound="soft" class="chip-btn" type="button">Nhịp mềm</button>
+          </div>
+          <div class="slider-row compact-slider">
+            <input id="rangeFlipVolume" type="range" min="0" max="100" value="55" />
+          </div>
+        </section>
+
         <!-- Alerts & Window Options -->
         <section class="setting-group">
           <label class="group-label">Âm báo &amp; Cửa sổ</label>
           <div class="toggle-row">
             <span class="inline-label-group">
-              Âm báo chuông nhẹ khi hết phiên
+              Âm báo chuông khi hết phiên
               <button id="btnTestSound" class="inline-action-btn" type="button">Nghe thử</button>
             </span>
             <input id="chkSoundAlert" type="checkbox" checked />
+          </div>
+          <div class="segmented" id="chimeStyleSegmented">
+            <button data-chime-style="warm" class="seg-btn active" type="button">Chuông ấm</button>
+            <button data-chime-style="zen" class="seg-btn" type="button">Thiền</button>
+            <button data-chime-style="piano" class="seg-btn" type="button">Piano</button>
+            <button data-chime-style="digital" class="seg-btn" type="button">Digital</button>
           </div>
           <div class="toggle-row">
             <span>Thông báo hệ thống khi hết giờ</span>
